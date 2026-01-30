@@ -1,0 +1,852 @@
+---
+# EKS Platform Components Catalog
+# These represent the infrastructure components deployed via Terraform
+# Source: https://github.com/GustavoGuima86/terraform-aws-kubernetes/tree/new-2026-features/k8s
+
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: eks-platform
+  description: EKS Cluster Platform Infrastructure (gustavo cluster)
+  tags:
+    - kubernetes
+    - aws
+    - eks
+    - platform
+  annotations:
+    backstage.io/kubernetes-id: eks-platform
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    backstage.io/kubernetes-namespace: kube-system,test,monitoring,tooling
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/tree/new-2026-features/k8s
+      title: Infrastructure Repository
+      icon: github
+spec:
+  owner: platform-team
+  domain: infrastructure
+
+---
+# ArgoCD - GitOps Deployment Platform
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: argocd
+  description: GitOps continuous delivery tool for Kubernetes
+  tags:
+    - gitops
+    - deployment
+    - argocd
+  annotations:
+    backstage.io/kubernetes-id: argocd
+    backstage.io/kubernetes-namespace: test
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=argocd-server'
+    argocd/app-name: argo
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/new-2026-features/k8s/argocd-core
+      title: ArgoCD Config
+      icon: github
+    backstage.io/kubernetes-namespace: test
+  links:
+    - url: http://argo-argocd-server.test.svc.cluster.local:80
+      title: ArgoCD UI
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+  providesApis:
+    - argocd-api
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: argocd-api
+  description: ArgoCD API for GitOps operations
+spec:
+  type: openapi
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+  definition: |
+    openapi: 3.0.0
+    info:
+      title: ArgoCD API
+      version: 1.0.0
+
+---
+# Karpenter - Node Autoscaler
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: karpenter
+  description: Kubernetes node autoscaler and provisioner
+  tags:
+    - autoscaling
+    - infrastructure
+    - karpenter
+  annotations:
+    backstage.io/kubernetes-id: karpenter
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=karpenter'
+    backstage.io/kubernetes-namespace: kube-system
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/new-2026-features/k8s/karpenter
+      title: Karpenter Config
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+# AWS Load Balancer Controller
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: aws-load-balancer-controller
+  description: AWS ALB/NLB controller for Kubernetes
+  tags:
+    - networking
+    - load-balancer
+    - aws
+  annotations:
+    backstage.io/kubernetes-id: aws-load-balancer-controller
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=aws-load-balancer-controller'
+    backstage.io/kubernetes-namespace: kube-system
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/new-2026-features/k8s/aws-lb-controller
+      title: ALB Controller Config
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+# Observability Stack System
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: observability
+  description: Monitoring, logging, and observability stack
+  tags:
+    - monitoring
+    - logging
+    - observability
+  annotations:
+    backstage.io/kubernetes-id: observability
+    backstage.io/kubernetes-namespace: monitoring
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+spec:
+  owner: platform-team
+  domain: infrastructure
+
+---
+# Grafana - Visualization Platform
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: grafana
+  description: Metrics and logs visualization platform
+  tags:
+    - monitoring
+    - visualization
+    - grafana
+  annotations:
+    backstage.io/kubernetes-id: grafana
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=grafana'
+    backstage.io/kubernetes-namespace: monitoring
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/new-2026-features/k8s/observability
+      title: Observability Config
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability
+
+---
+# Prometheus - Metrics Collection
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: kube-prometheus
+  description: Prometheus metrics collection and alerting
+  tags:
+    - monitoring
+    - metrics
+    - prometheus
+  annotations:
+    backstage.io/kubernetes-id: prometheus
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=prometheus'
+    backstage.io/kubernetes-namespace: monitoring
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability
+
+---
+# Loki - Log Aggregation
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: loki
+  description: Log aggregation system
+  tags:
+    - logging
+    - loki
+  annotations:
+    backstage.io/kubernetes-id: loki
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=loki'
+    backstage.io/kubernetes-namespace: monitoring
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability
+
+---
+# Mimir - Long-term Metrics Storage
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mimir
+  description: Horizontally scalable, highly available metrics storage
+  tags:
+    - metrics
+    - storage
+    - mimir
+  annotations:
+    backstage.io/kubernetes-id: mimir
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=mimir'
+    backstage.io/kubernetes-namespace: monitoring
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability
+
+---
+# ExternalDNS
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: external-dns
+  description: Synchronizes exposed Kubernetes Services and Ingresses with DNS providers
+  tags:
+    - dns
+    - networking
+  annotations:
+    backstage.io/kubernetes-id: external-dns
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=external-dns'
+    backstage.io/kubernetes-namespace: kube-system
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/new-2026-features/k8s/external-dns
+      title: ExternalDNS Config
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+# Velero - Backup & Disaster Recovery
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: velero
+  description: Backup and disaster recovery for Kubernetes
+  tags:
+    - backup
+    - disaster-recovery
+    - velero
+  annotations:
+    backstage.io/kubernetes-id: velero
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=velero'
+    backstage.io/kubernetes-namespace: velero
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/new-2026-features/k8s/velero
+      title: Velero Config
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+# CloudNative PostgreSQL Operator
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cloudnative-pg
+  description: Cloud Native PostgreSQL Operator
+  tags:
+    - database
+    - postgresql
+    - operator
+  annotations:
+    backstage.io/kubernetes-id: cloudnative-pg
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=cloudnative-pg'
+    backstage.io/kubernetes-namespace: cnpg-system
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/new-2026-features/k8s/cloudnative-pg
+      title: CNPG Config
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+# Gatekeeper - Policy Engine
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: gatekeeper
+  description: Policy controller for Kubernetes
+  tags:
+    - security
+    - policy
+    - opa
+  annotations:
+    backstage.io/kubernetes-id: gatekeeper
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=gatekeeper'
+    backstage.io/kubernetes-namespace: gatekeeper-system
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/new-2026-features/k8s/gatekeeper
+      title: Gatekeeper Config
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+# Falco - Runtime Security
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: falco
+  description: Cloud-native runtime security
+  tags:
+    - security
+    - runtime
+    - falco
+  annotations:
+    backstage.io/kubernetes-id: falco
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=falco'
+    backstage.io/kubernetes-namespace: falco
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/new-2026-features/k8s/falco
+      title: Falco Config
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+# OpenCost - Cost Monitoring
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: opencost
+  description: Kubernetes cost monitoring and optimization
+  tags:
+    - cost
+    - finops
+    - monitoring
+  annotations:
+    backstage.io/kubernetes-id: opencost
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=opencost'
+    backstage.io/kubernetes-namespace: opencost
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/new-2026-features/k8s/opencost
+      title: OpenCost Config
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+# Istio Service Mesh
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: istio
+  description: Service mesh for microservices
+  tags:
+    - service-mesh
+    - networking
+    - istio
+  annotations:
+    backstage.io/kubernetes-id: istio
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=istio'
+    backstage.io/kubernetes-namespace: istio-system
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/new-2026-features/k8s/istio
+      title: Istio Config
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: aws-load-balancer-controller
+  description: AWS Load Balancer Controller for Kubernetes
+  tags:
+    - networking
+    - aws
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=aws-load-balancer-controller'
+    backstage.io/kubernetes-namespace: kube-system
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: external-dns
+  description: Automatically configure DNS records for Kubernetes services
+  tags:
+    - networking
+    - dns
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=external-dns'
+    backstage.io/kubernetes-namespace: kube-system
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+# Observability System
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: observability
+  description: Platform Observability Stack
+  tags:
+    - monitoring
+    - logging
+    - metrics
+spec:
+  owner: platform-team
+  domain: infrastructure
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: prometheus
+  description: Metrics collection and monitoring
+  tags:
+    - monitoring
+    - metrics
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app=kube-prometheus-prometheus'
+    backstage.io/kubernetes-namespace: monitoring
+    prometheus.io/path: '/metrics'
+  links:
+    - url: ${APP_BASE_URL}/api/proxy/prometheus
+      title: Prometheus
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability
+  providesApis:
+    - prometheus-api
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: prometheus-api
+  description: Prometheus Query API
+spec:
+  type: prometheus
+  lifecycle: production
+  owner: platform-team
+  system: observability
+  definition: |
+    Prometheus Query API for metrics
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: grafana
+  description: Metrics visualization and dashboards
+  tags:
+    - monitoring
+    - visualization
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=grafana'
+    backstage.io/kubernetes-namespace: monitoring
+  links:
+    - url: http://kube-prometheus-grafana.monitoring.svc.cluster.local:80
+      title: Grafana UI
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability
+  dependsOn:
+    - component:prometheus
+    - component:loki
+    - component:mimir
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: loki
+  description: Log aggregation system
+  tags:
+    - logging
+    - observability
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=loki'
+    backstage.io/kubernetes-namespace: monitoring
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: promtail
+  description: Log collection agent for Loki
+  tags:
+    - logging
+    - agent
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=promtail'
+    backstage.io/kubernetes-namespace: monitoring
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability
+  dependsOn:
+    - component:loki
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mimir
+  description: Scalable long-term metrics storage
+  tags:
+    - metrics
+    - storage
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=mimir'
+    backstage.io/kubernetes-namespace: monitoring
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: opencost
+  description: Kubernetes cost monitoring and analysis
+  tags:
+    - cost
+    - finops
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=opencost'
+    backstage.io/kubernetes-namespace: monitoring
+  links:
+    - url: ${APP_BASE_URL}/api/proxy/opencost/api
+      title: OpenCost API
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: falco
+  description: Cloud-native runtime security
+  tags:
+    - security
+    - monitoring
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=falco'
+    backstage.io/kubernetes-namespace: falco
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: security-platform
+
+---
+# Security System
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: security-platform
+  description: Platform Security Components
+  tags:
+    - security
+    - policy
+spec:
+  owner: platform-team
+  domain: infrastructure
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: gatekeeper
+  description: Policy controller for Kubernetes
+  tags:
+    - security
+    - policy
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app=gatekeeper'
+    backstage.io/kubernetes-namespace: gatekeeper-system
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: security-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: velero
+  description: Kubernetes backup and disaster recovery
+  tags:
+    - backup
+    - disaster-recovery
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=velero'
+    backstage.io/kubernetes-namespace: velero
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: security-platform
+
+---
+# Storage System
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: storage-platform
+  description: Platform Storage and Secrets Management
+  tags:
+    - storage
+    - secrets
+spec:
+  owner: platform-team
+  domain: infrastructure
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ebs-csi-driver
+  description: Amazon EBS CSI driver for persistent volumes
+  tags:
+    - storage
+    - aws
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app=ebs-csi-controller'
+    backstage.io/kubernetes-namespace: kube-system
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: storage-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: secrets-store-csi-driver
+  description: Kubernetes Secrets Store CSI Driver
+  tags:
+    - secrets
+    - security
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app=secrets-store-csi-driver'
+    backstage.io/kubernetes-namespace: kube-system
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: storage-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cloudnative-pg
+  description: PostgreSQL operator for Kubernetes
+  tags:
+    - database
+    - postgres
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=cloudnative-pg'
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: storage-platform
+
+---
+# Service Mesh System
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: service-mesh
+  description: Service Mesh Infrastructure
+  tags:
+    - networking
+    - service-mesh
+spec:
+  owner: platform-team
+  domain: infrastructure
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: istio
+  description: Service mesh for microservices
+  tags:
+    - service-mesh
+    - networking
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app=istiod'
+    backstage.io/kubernetes-namespace: istio-system
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: service-mesh
+
+---
+# AI/Automation
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ai-sre
+  description: AI-powered SRE automation tools
+  tags:
+    - ai
+    - automation
+    - sre
+  annotations:
+spec:
+  type: service
+  lifecycle: experimental
+  owner: platform-team
+  system: eks-platform
+
+---
+# AWS Resources
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: eks-cluster-gustavo
+  description: EKS Cluster - gustavo
+  tags:
+    - aws
+    - eks
+  annotations:
+    aws/eks-cluster-name: gustavo
+    aws/region: eu-central-1
+spec:
+  type: kubernetes-cluster
+  owner: platform-team
+  system: eks-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: rds-postgres
+  description: RDS PostgreSQL Database for applications
+  tags:
+    - aws
+    - database
+  annotations:
+    aws/resource-type: rds
+    aws/region: eu-central-1
+spec:
+  type: database
+  owner: platform-team
+  system: storage-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: ecr-registry
+  description: ECR Container Registry
+  tags:
+    - aws
+    - registry
+  annotations:
+    aws/resource-type: ecr
+    aws/region: eu-central-1
+    aws/account-id: '156041418374'
+spec:
+  type: container-registry
+  owner: platform-team
+  system: eks-platform

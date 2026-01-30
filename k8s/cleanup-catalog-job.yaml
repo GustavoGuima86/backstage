@@ -1,0 +1,64 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: backstage-catalog-cleanup
+  namespace: backstage
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: cleanup
+        image: 156041418374.dkr.ecr.eu-central-1.amazonaws.com/backstage:latest
+        command:
+          - /bin/sh
+          - -c
+          - |
+            cd /app
+            node -e "
+            const { Client } = require('pg');
+            const client = new Client({
+              host: process.env.POSTGRES_HOST,
+              port: process.env.POSTGRES_PORT,
+              user: process.env.POSTGRES_USER,
+              password: process.env.POSTGRES_PASSWORD,
+              database: process.env.POSTGRES_DB
+            });
+            
+            (async () => {
+              console.log('Connecting to database...');
+              await client.connect();
+              
+              console.log('Deleting old location entries...');
+              const res1 = await client.query(\"DELETE FROM catalog.refresh_state WHERE entity_ref LIKE 'location:default/generated-%'\");
+              console.log('Deleted', res1.rowCount, 'refresh_state entries');
+              
+              const res2 = await client.query(\"DELETE FROM catalog.final_entities WHERE entity_ref LIKE 'location:default/generated-%'\");
+              console.log('Deleted', res2.rowCount, 'final_entities entries');
+              
+              console.log('Cleanup complete!');
+              await client.end();
+              process.exit(0);
+            })().catch(err => {
+              console.error('Error:', err.message);
+              process.exit(1);
+            });
+            "
+        env:
+          - name: POSTGRES_HOST
+            value: "backstage-postgres-rw.backstage.svc.cluster.local"
+          - name: POSTGRES_PORT
+            value: "5432"
+          - name: POSTGRES_DB
+            value: "app"
+          - name: POSTGRES_USER
+            valueFrom:
+              secretKeyRef:
+                name: backstage-postgres-app
+                key: username
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: backstage-postgres-app
+                key: password
+  backoffLimit: 3

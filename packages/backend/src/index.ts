@@ -8,6 +8,7 @@
 
 import { createBackend } from '@backstage/backend-defaults';
 
+
 const backend = createBackend();
 
 backend.add(import('@backstage/plugin-app-backend'));
@@ -56,11 +57,13 @@ backend.add(import('@backstage/plugin-search-backend-module-pg'));
 backend.add(import('@backstage/plugin-search-backend-module-catalog'));
 backend.add(import('@backstage/plugin-search-backend-module-techdocs'));
 
-// kubernetes plugin
-backend.add(import('@backstage/plugin-kubernetes-backend'));
-
 // notifications and signals plugins
 backend.add(import('@backstage/plugin-notifications-backend'));
 backend.add(import('@backstage/plugin-signals-backend'));
+
+// argo cd plugin
+backend.add(import('@roadiehq/backstage-plugin-argo-cd-backend'));
+
+backend.add(import('@backstage/plugin-kubernetes-backend'));
 
 backend.start();

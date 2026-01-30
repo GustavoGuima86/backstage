@@ -1,0 +1,78 @@
+---
+# Minimal Kubernetes Components Catalog
+# Start with core components that definitely exist
+
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: eks-platform
+  description: EKS Cluster Platform Infrastructure (gustavo cluster)
+  tags:
+    - kubernetes
+    - aws
+    - eks
+  annotations:
+    backstage.io/kubernetes-id: kube-system
+spec:
+  owner: platform-team
+  domain: infrastructure
+
+---
+# Karpenter - Node Autoscaler (should exist in kube-system)
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: karpenter
+  description: Kubernetes node autoscaler and provisioner
+  tags:
+    - autoscaling
+    - infrastructure
+  annotations:
+    backstage.io/kubernetes-id: karpenter
+    backstage.io/kubernetes-namespace: kube-system
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=karpenter'
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+# AWS Load Balancer Controller
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: aws-load-balancer-controller
+  description: AWS ALB/NLB controller for Kubernetes
+  tags:
+    - networking
+    - load-balancer
+  annotations:
+    backstage.io/kubernetes-id: aws-load-balancer-controller
+    backstage.io/kubernetes-namespace: kube-system
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=aws-load-balancer-controller'
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform
+
+---
+# ArgoCD (in test namespace)
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: argocd
+  description: GitOps continuous delivery tool
+  tags:
+    - gitops
+    - deployment
+  annotations:
+    backstage.io/kubernetes-id: argo-argocd-server
+    backstage.io/kubernetes-namespace: test
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=argocd-server'
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: eks-platform

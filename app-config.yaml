@@ -1,55 +1,70 @@
 app:
-  title: Scaffolded Backstage App
-  baseUrl: http://localhost:3000
+  title: DevOps Platform
+  baseUrl: ${APP_BASE_URL}
 
 organization:
-  name: My Company
+  name: ${ORGANIZATION_NAME}
 
 backend:
-  # Used for enabling authentication, secret is shared by all backend plugins
-  # See https://backstage.io/docs/auth/service-to-service-auth for
-  # information on the format
-  # auth:
-  #   keys:
-  #     - secret: ${BACKEND_SECRET}
-  baseUrl: http://localhost:7007
+  auth:
+    keys:
+      - secret: ${BACKEND_SECRET}
+  baseUrl: ${BACKEND_BASE_URL:-${APP_BASE_URL}}
   listen:
     port: 7007
-    # Uncomment the following host directive to bind to specific interfaces
-    # host: 127.0.0.1
+    host: 0.0.0.0
   csp:
     connect-src: ["'self'", 'http:', 'https:']
-    # Content-Security-Policy directives follow the Helmet format: https://helmetjs.github.io/#reference
-    # Default Helmet Content-Security-Policy values can be removed by setting the key to false
   cors:
-    origin: http://localhost:3000
+    origin: ${APP_BASE_URL}
     methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
     credentials: true
-  # This is for local development only, it is not recommended to use this in production
-  # The production database configuration is stored in app-config.production.yaml
   database:
-    client: better-sqlite3
-    connection: ':memory:'
-  # workingDirectory: /tmp # Use this to configure a working directory for the scaffolder, defaults to the OS temp-dir
+    client: pg
+    connection:
+      host: ${POSTGRES_HOST}
+      port: ${POSTGRES_PORT}
+      user: ${POSTGRES_USER}
+      password: ${POSTGRES_PASSWORD}
+      database: ${POSTGRES_DB}
+      # SSL config: omit for no SSL, or use object: { rejectUnauthorized: false }
+      # Do not use boolean false - it causes pg library errors
+    # Connection pool settings
+    pool:
+      min: 2
+      max: 10
+      acquireTimeoutMillis: 60000
+      idleTimeoutMillis: 30000
+    # Use schema-based plugin division for CloudNativePG single database
+    pluginDivisionMode: schema
 
 integrations:
   github:
     - host: github.com
-      # This is a Personal Access Token or PAT from GitHub. You can find out how to generate this token, and more information
-      # about setting up the GitHub integration here: https://backstage.io/docs/integrations/github/locations#configuration
       token: ${GITHUB_TOKEN}
-    ### Example for how to add your GitHub Enterprise instance using the API:
-    # - host: ghe.example.net
-    #   apiBaseUrl: https://ghe.example.net/api/v3
-    #   token: ${GHE_TOKEN}
 
 proxy:
-  ### Example for how to add a proxy endpoint for the frontend.
-  ### A typical reason to do this is to handle HTTPS and CORS for internal services.
-  # endpoints:
-  #   '/test':
-  #     target: 'https://example.com'
-  #     changeOrigin: true
+  endpoints:
+    '/prometheus/api':
+      target: 'http://kube-prometheus-prometheus.monitoring.svc.cluster.local:9090'
+      changeOrigin: true
+      pathRewrite:
+        '^/api/proxy/prometheus': '/'
+    '/grafana/api':
+      target: 'http://kube-prometheus-grafana.monitoring.svc.cluster.local:80'
+      changeOrigin: true
+      pathRewrite:
+        '^/api/proxy/grafana': '/'
+    '/argocd/api':
+      target: 'http://argo-argocd-server.tooling.svc.cluster.local:80'
+      changeOrigin: true
+      secure: false
+      headers:
+        Cookie:
+          $env: ARGOCD_AUTH_TOKEN
+    '/opencost/api':
+      target: 'http://opencost.monitoring.svc.cluster.local:9003'
+      changeOrigin: true
 
 # Reference documentation http://backstage.io/docs/features/techdocs/configuration
 # Note: After experimenting with basic setup, use CI/CD to generate docs
@@ -64,50 +79,103 @@ techdocs:
 
 auth:
   # see https://backstage.io/docs/auth/ to learn about auth providers
+  environment: production
   providers:
     # See https://backstage.io/docs/auth/guest/provider
-    guest: {}
+    guest:
+      dangerouslyAllowOutsideDevelopment: true
 
 scaffolder:
-  # see https://backstage.io/docs/features/software-templates/configuration for software template options
+  defaultAuthor:
+    name: ${SCAFFOLDER_DEFAULT_AUTHOR_NAME}
+    email: ${SCAFFOLDER_DEFAULT_AUTHOR_EMAIL}
+  defaultCommitMessage: 'Initial commit from Backstage scaffolder'
 
 catalog:
   import:
     entityFilename: catalog-info.yaml
     pullRequestBranchName: backstage-integration
   rules:
-    - allow: [Component, System, API, Resource, Location]
+    - allow: [Component, System, API, Resource, Location, Domain, User, Group]
   locations:
-    # Local example data, file locations are relative to the backend process, typically `packages/backend`
+    # Catalog entities configuration (includes Groups, Domain, System)
     - type: file
-      target: ../../examples/entities.yaml
-
-    # Local example template
+      target: ./catalog-entities.yaml
+    
+    # Backstage application itself
     - type: file
-      target: ../../examples/template/template.yaml
-      rules:
-        - allow: [Template]
-
-    # Local example organizational data
+      target: ./catalog-info.yaml
+    
+    # Minimal platform components (use this first to test)
     - type: file
-      target: ../../examples/org.yaml
-      rules:
-        - allow: [User, Group]
-
-    ## Uncomment these lines to add more example data
-    # - type: url
-    #   target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/all.yaml
-
-    ## Uncomment these lines to add an example org
-    # - type: url
-    #   target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/acme-corp.yaml
-    #   rules:
-    #     - allow: [User, Group]
+      target: ./catalog-k8s-components-minimal.yaml
+  providers:
+    kubernetes:
+      # This will use the same in-cluster config as the kubernetes plugin
+      # See https://backstage.io/docs/features/kubernetes/configuration#provider
+      cluster: 'gustavo'
 
 kubernetes:
-  # see https://backstage.io/docs/features/kubernetes/configuration for kubernetes configuration options
+  serviceLocatorMethod:
+    type: 'multiTenant'
+  clusterLocatorMethods:
+    - type: 'config'
+      clusters:
+        - name: 'gustavo'
+          url: 'https://kubernetes.default.svc'
+          authProvider: 'serviceAccount'
+          skipTLSVerify: false
+          skipMetricsLookup: false
+          # caData is automatically read from /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+          # when running in-cluster with serviceAccount auth
+  customResources:
+    - group: 'argoproj.io'
+      apiVersion: 'v1alpha1'
+      plural: 'applications'
+    - group: 'karpenter.sh'
+      apiVersion: 'v1'
+      plural: 'nodepools'
+    - group: 'karpenter.sh'
+      apiVersion: 'v1'
+      plural: 'nodeclaims'
 
-# see https://backstage.io/docs/permissions/getting-started for more on the permission framework
 permission:
-  # setting this to `false` will disable permissions
   enabled: true
+
+argocd:
+  username: ${ARGOCD_USERNAME:-admin}
+  password: ${ARGOCD_PASSWORD}
+  appLocatorMethods:
+    - type: 'config'
+      instances:
+        - name: gustavo-eks
+          url: http://argo-argocd-server.test.svc.cluster.local:80
+          token: ${ARGOCD_AUTH_TOKEN}
+
+prometheus:
+  proxyPath: /prometheus/api
+
+grafana:
+  domain: 'http://kube-prometheus-grafana.monitoring.svc.cluster.local:80'
+  unifiedAlerting: true
+
+costInsights:
+  engineerCost: 200000
+  products:
+    computeEngine:
+      name: Compute
+      icon: compute
+    cloudStorage:
+      name: Storage
+      icon: storage
+    bigQuery:
+      name: Data
+      icon: data
+  metrics:
+    DAU:
+      name: Daily Active Users
+      default: true
+  currencies:
+    - kind: USD
+      label: US Dollar
+      unit: dollar

@@ -2,12 +2,33 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: backstage
-  description: An example of a Backstage application.
-  # Example for optional annotations
-  # annotations:
-  #   github.com/project-slug: backstage/backstage
-  #   backstage.io/techdocs-ref: dir:.
+  description: Internal Developer Platform - Backstage instance
+  tags:
+    - platform
+    - developer-portal
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app=backstage'
+    backstage.io/kubernetes-namespace: backstage
 spec:
-  type: website
-  owner: john@example.com
-  lifecycle: experimental
+  type: service
+  owner: platform-team
+  lifecycle: production
+  system: developer-platform
+  providesApis:
+    - backstage-api
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: backstage-api
+  description: Backstage Platform API
+spec:
+  type: openapi
+  lifecycle: production
+  owner: platform-team
+  system: developer-platform
+  definition: |
+    openapi: 3.0.0
+    info:
+      title: Backstage API
+      version: 1.0.0
