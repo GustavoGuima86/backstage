@@ -28,16 +28,24 @@ backend:
   # This is for local development only, it is not recommended to use this in production
   # The production database configuration is stored in app-config.production.yaml
   database:
-    client: better-sqlite3
-    connection: ':memory:'
+    client: ${DB_CLIENT}
+    connection:
+      host: ${POSTGRES_HOST}
+      port: ${POSTGRES_PORT}
+      user: ${POSTGRES_USER}
+      password: ${POSTGRES_PASSWORD}
+      database: ${POSTGRES_DATABASE}
   # workingDirectory: /tmp # Use this to configure a working directory for the scaffolder, defaults to the OS temp-dir
 
 integrations:
   github:
     - host: github.com
-      # This is a Personal Access Token or PAT from GitHub. You can find out how to generate this token, and more information
-      # about setting up the GitHub integration here: https://backstage.io/docs/integrations/github/locations#configuration
-      token: ${GITHUB_TOKEN}
+      apps:
+        - appId: ${GITHUB_APP_ID}
+          clientId: ${AUTH_GITHUB_CLIENT_ID}
+          clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+          # webhookSecret: ${GITHUB_APP_WEBHOOK_SECRET}  # Optional: only if webhooks are enabled
+          privateKey: ${GITHUB_APP_PRIVATE_KEY}
     ### Example for how to add your GitHub Enterprise instance using the API:
     # - host: ghe.example.net
     #   apiBaseUrl: https://ghe.example.net/api/v3
@@ -50,6 +58,18 @@ proxy:
   #   '/test':
   #     target: 'https://example.com'
   #     changeOrigin: true
+  ### Uncomment and configure these proxy endpoints when infrastructure services are available.
+  ### See app-config.infrastructure.yaml for a ready-to-use overlay with all infrastructure integrations.
+  #   '/argocd/api':
+  #     target: ${ARGOCD_BASE_URL}/api/v1/
+  #     headers:
+  #       Cookie: argocd.token=${ARGOCD_AUTH_TOKEN}
+  #   '/grafana/api':
+  #     target: ${GRAFANA_URL}
+  #     headers:
+  #       Authorization: Bearer ${GRAFANA_TOKEN}
+  #   '/prometheus/api':
+  #     target: ${PROMETHEUS_URL}
 
 # Reference documentation http://backstage.io/docs/features/techdocs/configuration
 # Note: After experimenting with basic setup, use CI/CD to generate docs
@@ -67,6 +87,14 @@ auth:
   providers:
     # See https://backstage.io/docs/auth/guest/provider
     guest: {}
+    github:
+      development:
+        clientId: ${AUTH_GITHUB_CLIENT_ID}
+        clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+        signIn:
+          resolvers:
+            - resolver: usernameMatchingUserEntityName
+              dangerouslyAllowSignInWithoutUserInCatalog: true
 
 scaffolder:
   # see https://backstage.io/docs/features/software-templates/configuration for software template options
@@ -76,7 +104,7 @@ catalog:
     entityFilename: catalog-info.yaml
     pullRequestBranchName: backstage-integration
   rules:
-    - allow: [Component, System, API, Resource, Location]
+    - allow: [Component, System, API, Resource, Location, Template, Domain, Group, User]
   locations:
     # Local example data, file locations are relative to the backend process, typically `packages/backend`
     - type: file
@@ -88,26 +116,102 @@ catalog:
       rules:
         - allow: [Template]
 
+    - type: file
+      target: ../../examples/terraform/template.yaml
+      rules:
+        - allow: [Template]
+
+    # Software templates
+    - type: file
+      target: ../../examples/templates/java-springboot/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ../../examples/templates/angular/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ../../examples/templates/python/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ../../examples/templates/terraform-module/template.yaml
+      rules:
+        - allow: [Template]
+
+    # Platform catalog
+    - type: file
+      target: ../../examples/catalog/platform-system.yaml
+
+    - type: file
+      target: ../../examples/catalog/aws-resources.yaml
+
+    - type: file
+      target: ../../examples/catalog/k8s-services.yaml
+
     # Local example organizational data
     - type: file
       target: ../../examples/org.yaml
       rules:
         - allow: [User, Group]
 
-    ## Uncomment these lines to add more example data
-    # - type: url
-    #   target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/all.yaml
+    # Import from GitHub terraform-aws-kubernetes repo
+    - type: url
+      target: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/main/catalog-info.yaml
+      rules:
+        - allow: [Component, System, Resource, Location]
 
-    ## Uncomment these lines to add an example org
-    # - type: url
-    #   target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/acme-corp.yaml
-    #   rules:
-    #     - allow: [User, Group]
+# Kubernetes, ArgoCD, and Grafana integrations require additional env vars.
+# To enable them, use the infrastructure overlay:
+#   yarn start --config app-config.yaml --config app-config.infrastructure.yaml
+# Or uncomment and configure the sections below.
 
 kubernetes:
-  # see https://backstage.io/docs/features/kubernetes/configuration for kubernetes configuration options
+  serviceLocatorMethod:
+    type: 'multiTenant'
+  clusterLocatorMethods:
+    - type: 'config'
+      clusters: []
+      # Clusters are injected via app-config.docker.yaml (container) or
+      # app-config.local.yaml (local dev). See those files for examples.
+
+# argocd:
+#   baseUrl: ${ARGOCD_BASE_URL}
+#   username: ${ARGOCD_USERNAME}
+#   password: ${ARGOCD_PASSWORD}
+#   appLocatorMethods:
+#     - type: 'config'
+#       instances:
+#         - name: main
+#           url: ${ARGOCD_BASE_URL}
+#           token: ${ARGOCD_AUTH_TOKEN}
+
+# grafana:
+#   domain: ${GRAFANA_URL}
+#   unifiedAlerting: true
+
+# Placeholder configs required by frontend plugin schemas (costInsights, grafana).
+# Override with real values via app-config.infrastructure.yaml.
+costInsights:
+  engineerCost: 200000
+
+grafana:
+  domain: http://localhost:3000
+  unifiedAlerting: true
+
+# ArgoCD backend plugin requires appLocatorMethods to start.
+# Override with real values via app-config.infrastructure.yaml.
+argocd:
+  baseUrl: http://localhost:8080
+  appLocatorMethods:
+    - type: 'config'
+      instances:
+        - name: main
+          url: http://localhost:8080
 
 # see https://backstage.io/docs/permissions/getting-started for more on the permission framework
 permission:
-  # setting this to `false` will disable permissions
   enabled: true

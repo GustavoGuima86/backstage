@@ -1,0 +1,335 @@
+---
+# ArgoCD
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: argocd
+  description: GitOps continuous delivery tool for Kubernetes using App of Apps pattern
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=argocd-server'
+    backstage.io/kubernetes-namespace: argocd
+    argocd/app-name: argocd-applications
+    grafana/dashboard-selector: argocd
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: ArgocdAppNotSynced
+  links:
+    - url: https://argocd.${DOMAIN_NAME}
+      title: ArgoCD UI
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: gitops-system
+  dependsOn:
+    - resource:aws-eks-cluster
+---
+# Grafana
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: grafana
+  description: Observability dashboards and visualization platform
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=grafana'
+    backstage.io/kubernetes-namespace: monitoring
+    argocd/app-name: kube-prometheus-stack
+    grafana/dashboard-selector: grafana
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: GrafanaDown
+  links:
+    - url: https://grafana.${DOMAIN_NAME}
+      title: Grafana UI
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability-stack
+  dependsOn:
+    - resource:aws-eks-cluster
+---
+# Prometheus
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: prometheus
+  description: Metrics collection and alerting system
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=prometheus'
+    backstage.io/kubernetes-namespace: monitoring
+    argocd/app-name: kube-prometheus-stack
+    grafana/dashboard-selector: prometheus
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: PrometheusDown
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability-stack
+  dependsOn:
+    - resource:aws-eks-cluster
+---
+# Loki
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: loki
+  description: Log aggregation system powered by Grafana Loki with S3 storage
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=loki'
+    backstage.io/kubernetes-namespace: monitoring
+    argocd/app-name: loki
+    grafana/dashboard-selector: loki
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: LokiDown
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability-stack
+  dependsOn:
+    - resource:aws-eks-cluster
+    - resource:aws-s3-loki
+---
+# Mimir
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mimir
+  description: Long-term metrics storage powered by Grafana Mimir with S3 backend
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=mimir'
+    backstage.io/kubernetes-namespace: monitoring
+    argocd/app-name: mimir
+    grafana/dashboard-selector: mimir
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: MimirDown
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: observability-stack
+  dependsOn:
+    - resource:aws-eks-cluster
+    - resource:aws-s3-mimir
+---
+# Karpenter
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: karpenter
+  description: Kubernetes node auto-scaler for efficient cluster scaling
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=karpenter'
+    backstage.io/kubernetes-namespace: karpenter
+    argocd/app-name: karpenter
+    grafana/dashboard-selector: karpenter
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: KarpenterNodeProvisioningFailed
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: aws-eks-platform
+  dependsOn:
+    - resource:aws-eks-cluster
+---
+# Falco
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: falco
+  description: Runtime security monitoring with eBPF-based threat detection
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=falco'
+    backstage.io/kubernetes-namespace: falco
+    argocd/app-name: falco
+    grafana/dashboard-selector: falco
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: FalcoAlertsBeingDropped
+  links:
+    - url: https://falco.${DOMAIN_NAME}
+      title: Falco UI
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: security-system
+  dependsOn:
+    - resource:aws-eks-cluster
+---
+# OpenCost
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: opencost
+  description: Real-time Kubernetes cost allocation and monitoring
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=opencost'
+    backstage.io/kubernetes-namespace: opencost
+    argocd/app-name: opencost
+    grafana/dashboard-selector: opencost
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: OpenCostDown
+  links:
+    - url: https://opencost.${DOMAIN_NAME}
+      title: OpenCost UI
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: security-system
+  dependsOn:
+    - resource:aws-eks-cluster
+---
+# Istio
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: istio
+  description: Service mesh providing traffic management, security, and observability
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=istiod'
+    backstage.io/kubernetes-namespace: istio-system
+    argocd/app-name: istiod
+    grafana/dashboard-selector: istio
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: IstiodDown
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: aws-eks-platform
+  dependsOn:
+    - resource:aws-eks-cluster
+---
+# AWS Load Balancer Controller
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: aws-load-balancer-controller
+  description: AWS Load Balancer Controller for managing ALB/NLB ingress resources
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=aws-load-balancer-controller'
+    backstage.io/kubernetes-namespace: kube-system
+    argocd/app-name: aws-load-balancer-controller
+    grafana/dashboard-selector: aws-load-balancer-controller
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: AWSLoadBalancerControllerDown
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: aws-eks-platform
+  dependsOn:
+    - resource:aws-eks-cluster
+---
+# External DNS
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: external-dns
+  description: Automated DNS record management for Kubernetes services via Route53
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=external-dns'
+    backstage.io/kubernetes-namespace: kube-system
+    argocd/app-name: external-dns
+    grafana/dashboard-selector: externaldns
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: ExternalDNSDown
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: aws-eks-platform
+  dependsOn:
+    - resource:aws-eks-cluster
+    - resource:aws-route53
+---
+# Velero
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: velero
+  description: Kubernetes cluster backup and restore solution with S3 storage
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=velero'
+    backstage.io/kubernetes-namespace: velero
+    argocd/app-name: velero
+    grafana/dashboard-selector: velero
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: VeleroBackupFailed
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: aws-eks-platform
+  dependsOn:
+    - resource:aws-eks-cluster
+    - resource:aws-s3-velero
+---
+# EBS CSI Driver
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ebs-csi-driver
+  description: AWS EBS CSI Driver for persistent volume provisioning
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=aws-ebs-csi-driver'
+    backstage.io/kubernetes-namespace: kube-system
+    argocd/app-name: aws-ebs-csi-driver
+    grafana/dashboard-selector: ebs-csi
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: EBSVolumeAttachError
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: aws-eks-platform
+  dependsOn:
+    - resource:aws-eks-cluster
+---
+# Secrets Store CSI Driver
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: secrets-csi-driver
+  description: Secrets Store CSI Driver for mounting secrets from AWS Secrets Manager
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=secrets-store-csi-driver'
+    backstage.io/kubernetes-namespace: kube-system
+    argocd/app-name: secrets-store-csi-driver
+    grafana/dashboard-selector: secrets-csi
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: SecretsStoreCSIDown
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: aws-eks-platform
+  dependsOn:
+    - resource:aws-eks-cluster
+---
+# OPA Gatekeeper
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: gatekeeper
+  description: OPA Gatekeeper for Kubernetes policy enforcement
+  annotations:
+    backstage.io/kubernetes-label-selector: 'app.kubernetes.io/name=gatekeeper'
+    backstage.io/kubernetes-namespace: gatekeeper-system
+    argocd/app-name: gatekeeper
+    grafana/dashboard-selector: gatekeeper
+    github.com/project-slug: GustavoGuima86/terraform-aws-kubernetes
+    prometheus.io/alert: GatekeeperDown
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: security-system
+  dependsOn:
+    - resource:aws-eks-cluster

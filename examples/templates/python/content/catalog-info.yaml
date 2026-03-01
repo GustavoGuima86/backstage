@@ -1,0 +1,23 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.name }}
+  description: ${{ values.description }}
+  annotations:
+    github.com/project-slug: ${{ values.repoUrl | parseRepoUrl | pick('owner') }}/${{ values.repoUrl | parseRepoUrl | pick('repo') }}
+    backstage.io/kubernetes-label-selector: 'app=${{ values.name }}'
+    backstage.io/kubernetes-namespace: ${{ values.namespace }}
+    argocd/app-name: ${{ values.name }}
+    grafana/dashboard-selector: ${{ values.name }}
+  links:
+    - url: https://${{ values.ingressHost }}
+      title: Application URL
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: production
+  owner: ${{ values.owner }}
+  system: aws-eks-platform
+  dependsOn:
+    - resource:aws-eks-cluster
+    - resource:aws-ecr

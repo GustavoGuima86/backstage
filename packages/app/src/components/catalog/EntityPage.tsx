@@ -57,6 +57,29 @@ import {
   EntityKubernetesContent,
   isKubernetesAvailable,
 } from '@backstage/plugin-kubernetes';
+import {
+  EntityGithubActionsContent,
+  isGithubActionsAvailable,
+} from '@backstage-community/plugin-github-actions';
+import {
+  EntityArgoCDContent,
+  EntityArgoCDHistoryCard,
+  EntityArgoCDOverviewCard,
+  isArgocdAvailable,
+} from '@roadiehq/backstage-plugin-argo-cd';
+import {
+  EntityGrafanaDashboardsCard,
+  EntityGrafanaAlertsCard,
+  isDashboardSelectorAvailable,
+} from '@backstage-community/plugin-grafana';
+import {
+  EntityPrometheusContent,
+  EntityPrometheusAlertCard,
+  isPrometheusAvailable,
+} from '@roadiehq/backstage-plugin-prometheus';
+
+const isGrafanaAvailable = (entity: any) =>
+  Boolean(isDashboardSelectorAvailable(entity));
 
 const techdocsContent = (
   <EntityTechdocsContent>
@@ -70,13 +93,10 @@ const cicdContent = (
   // This is an example of how you can implement your company's logic in entity page.
   // You can for example enforce that all components of type 'service' should use GitHubActions
   <EntitySwitch>
-    {/*
-      Here you can add support for different CI/CD services, for example
-      using @backstage-community/plugin-github-actions as follows:
-      <EntitySwitch.Case if={isGithubActionsAvailable}>
-        <EntityGithubActionsContent />
-      </EntitySwitch.Case>
-     */}
+    <EntitySwitch.Case if={isGithubActionsAvailable}>
+      <EntityGithubActionsContent />
+    </EntitySwitch.Case>
+
     <EntitySwitch.Case>
       <EmptyState
         title="No CI/CD available for this entity"
@@ -134,6 +154,30 @@ const overviewContent = (
       <EntityCatalogGraphCard variant="gridItem" height={400} />
     </Grid>
 
+    <Grid item md={6} xs={12}>
+      <EntitySwitch>
+        <EntitySwitch.Case if={isArgocdAvailable}>
+          <EntityArgoCDOverviewCard />
+        </EntitySwitch.Case>
+      </EntitySwitch>
+    </Grid>
+
+    <Grid item md={6} xs={12}>
+      <EntitySwitch>
+        <EntitySwitch.Case if={isGrafanaAvailable}>
+          <EntityGrafanaAlertsCard />
+        </EntitySwitch.Case>
+      </EntitySwitch>
+    </Grid>
+
+    <Grid item md={6} xs={12}>
+      <EntitySwitch>
+        <EntitySwitch.Case if={isPrometheusAvailable}>
+          <EntityPrometheusAlertCard />
+        </EntitySwitch.Case>
+      </EntitySwitch>
+    </Grid>
+
     <Grid item md={4} xs={12}>
       <EntityLinksCard />
     </Grid>
@@ -186,6 +230,44 @@ const serviceEntityPage = (
     <EntityLayout.Route path="/docs" title="Docs">
       {techdocsContent}
     </EntityLayout.Route>
+
+    <EntityLayout.Route
+      path="/grafana"
+      title="Grafana"
+      if={isGrafanaAvailable}
+    >
+      <Grid container spacing={3}>
+        <Grid item xs={12}>
+          <EntityGrafanaDashboardsCard />
+        </Grid>
+        <Grid item xs={12}>
+          <EntityGrafanaAlertsCard />
+        </Grid>
+      </Grid>
+    </EntityLayout.Route>
+
+    <EntityLayout.Route
+      path="/argocd"
+      title="ArgoCD"
+      if={isArgocdAvailable}
+    >
+      <Grid container spacing={3}>
+        <Grid item xs={12}>
+          <EntityArgoCDContent />
+        </Grid>
+        <Grid item xs={12}>
+          <EntityArgoCDHistoryCard />
+        </Grid>
+      </Grid>
+    </EntityLayout.Route>
+
+    <EntityLayout.Route
+      path="/prometheus"
+      title="Prometheus"
+      if={isPrometheusAvailable}
+    >
+      <EntityPrometheusContent />
+    </EntityLayout.Route>
   </EntityLayout>
 );
 
@@ -220,6 +302,44 @@ const websiteEntityPage = (
 
     <EntityLayout.Route path="/docs" title="Docs">
       {techdocsContent}
+    </EntityLayout.Route>
+
+    <EntityLayout.Route
+      path="/grafana"
+      title="Grafana"
+      if={isGrafanaAvailable}
+    >
+      <Grid container spacing={3}>
+        <Grid item xs={12}>
+          <EntityGrafanaDashboardsCard />
+        </Grid>
+        <Grid item xs={12}>
+          <EntityGrafanaAlertsCard />
+        </Grid>
+      </Grid>
+    </EntityLayout.Route>
+
+    <EntityLayout.Route
+      path="/argocd"
+      title="ArgoCD"
+      if={isArgocdAvailable}
+    >
+      <Grid container spacing={3}>
+        <Grid item xs={12}>
+          <EntityArgoCDContent />
+        </Grid>
+        <Grid item xs={12}>
+          <EntityArgoCDHistoryCard />
+        </Grid>
+      </Grid>
+    </EntityLayout.Route>
+
+    <EntityLayout.Route
+      path="/prometheus"
+      title="Prometheus"
+      if={isPrometheusAvailable}
+    >
+      <EntityPrometheusContent />
     </EntityLayout.Route>
   </EntityLayout>
 );

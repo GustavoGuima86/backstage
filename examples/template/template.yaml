@@ -3,7 +3,7 @@ apiVersion: scaffolder.backstage.io/v1beta3
 kind: Template
 metadata:
   name: example-nodejs-template
-  title: Example Node.js Template
+  title: Example Node.js Template1
   description: An example template for the scaffolder that creates a simple Node.js service
 spec:
   owner: user:guest
@@ -34,6 +34,11 @@ spec:
           ui:options:
             allowedHosts:
               - github.com
+            requestUserCredentials:
+              secretsKey: USER_OAUTH_TOKEN
+              additionalScopes:
+                github:
+                  - repo
 
   # These steps are executed in the scaffolder backend, using data that we gathered
   # via the parameters above.
@@ -46,6 +51,7 @@ spec:
         url: ./content
         values:
           name: ${{ parameters.name }}
+          repoUrl: ${{ parameters.repoUrl }}
 
     # This step publishes the contents of the working directory to GitHub.
     # If you or your organization prefer another default branch name over 'main'
@@ -57,8 +63,8 @@ spec:
         description: This is ${{ parameters.name }}
         repoUrl: ${{ parameters.repoUrl }}
         defaultBranch: 'main'
+        token: ${{ secrets.USER_OAUTH_TOKEN }}
 
-    # The final step is to register our new component in the catalog.
     - id: register
       name: Register
       action: catalog:register

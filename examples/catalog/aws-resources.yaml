@@ -1,0 +1,144 @@
+---
+# AWS EKS Cluster
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aws-eks-cluster
+  description: Production EKS Kubernetes Cluster
+  annotations:
+    grafana/dashboard-selector: kubernetes
+    prometheus.io/alert: KubeNodeNotReady
+  links:
+    - url: https://console.aws.amazon.com/eks/home
+      title: AWS EKS Console
+      icon: cloud
+spec:
+  type: kubernetes-cluster
+  owner: platform-team
+  system: aws-eks-platform
+  dependsOn: []
+---
+# AWS VPC
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aws-vpc
+  description: Multi-AZ VPC with public and private subnets for the EKS cluster
+  annotations:
+    grafana/dashboard-selector: vpc
+  links:
+    - url: https://console.aws.amazon.com/vpc/home
+      title: AWS VPC Console
+      icon: cloud
+spec:
+  type: aws-vpc
+  owner: platform-team
+  system: aws-eks-platform
+---
+# AWS ECR
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aws-ecr
+  description: Elastic Container Registry for private Docker images
+  annotations:
+    grafana/dashboard-selector: ecr
+  links:
+    - url: https://console.aws.amazon.com/ecr/home
+      title: AWS ECR Console
+      icon: cloud
+spec:
+  type: container-registry
+  owner: platform-team
+  system: aws-eks-platform
+---
+# AWS RDS
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aws-rds
+  description: Managed PostgreSQL RDS database instance
+  annotations:
+    grafana/dashboard-selector: rds
+  links:
+    - url: https://console.aws.amazon.com/rds/home
+      title: AWS RDS Console
+      icon: cloud
+spec:
+  type: database
+  owner: platform-team
+  system: aws-eks-platform
+---
+# AWS Route53
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aws-route53
+  description: DNS management with Route53 hosted zones
+  links:
+    - url: https://console.aws.amazon.com/route53/home
+      title: AWS Route53 Console
+      icon: cloud
+spec:
+  type: dns
+  owner: platform-team
+  system: aws-eks-platform
+---
+# AWS ACM Certificate
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aws-acm-certificate
+  description: TLS certificate managed by AWS Certificate Manager
+  links:
+    - url: https://console.aws.amazon.com/acm/home
+      title: AWS ACM Console
+      icon: cloud
+spec:
+  type: certificate
+  owner: platform-team
+  system: aws-eks-platform
+---
+# AWS S3 - Loki
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aws-s3-loki
+  description: S3 bucket for Loki log storage
+spec:
+  type: s3-bucket
+  owner: platform-team
+  system: observability-stack
+---
+# AWS S3 - Mimir
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aws-s3-mimir
+  description: S3 bucket for Mimir metrics long-term storage
+spec:
+  type: s3-bucket
+  owner: platform-team
+  system: observability-stack
+---
+# AWS S3 - Velero
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aws-s3-velero
+  description: S3 bucket for Velero cluster backups
+spec:
+  type: s3-bucket
+  owner: platform-team
+  system: aws-eks-platform
+---
+# IAM Roles
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aws-iam-roles
+  description: IAM roles for Karpenter, External DNS, AWS LB Controller, EBS CSI, Falco, and OpenCost
+spec:
+  type: iam
+  owner: platform-team
+  system: aws-eks-platform

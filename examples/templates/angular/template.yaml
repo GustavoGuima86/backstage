@@ -1,0 +1,136 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: angular-app-template
+  title: Angular Application
+  description: |
+    Scaffolds a production-ready Angular application with:
+    - Nginx-based Docker multi-stage build
+    - GitHub Actions CI/CD pipeline (build, test, push to ECR)
+    - Helm chart for Kubernetes deployment with Ingress and Volumes
+    - Backstage catalog integration with ArgoCD, Kubernetes, and Grafana annotations
+  tags:
+    - angular
+    - frontend
+    - typescript
+spec:
+  owner: platform-team
+  type: website
+
+  parameters:
+    - title: Application Details
+      required:
+        - name
+        - description
+        - owner
+      properties:
+        name:
+          title: Application Name
+          type: string
+          description: Unique name for the application (lowercase, hyphens allowed)
+          ui:autofocus: true
+          pattern: '^[a-z][a-z0-9-]*$'
+        description:
+          title: Description
+          type: string
+          description: Short description of the application
+        owner:
+          title: Owner
+          type: string
+          description: Owner team or user
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: [Group, User]
+        nodeVersion:
+          title: Node.js Version
+          type: string
+          default: '22'
+          enum:
+            - '20'
+            - '22'
+
+    - title: Infrastructure Configuration
+      required:
+        - awsRegion
+        - awsAccountId
+        - namespace
+      properties:
+        awsRegion:
+          title: AWS Region
+          type: string
+          default: eu-central-1
+        awsAccountId:
+          title: AWS Account ID
+          type: string
+        namespace:
+          title: Kubernetes Namespace
+          type: string
+          default: default
+        ingressHost:
+          title: Ingress Hostname
+          type: string
+          description: Ingress hostname (e.g., myapp.example.com)
+        enablePersistentVolume:
+          title: Enable Persistent Volume
+          type: boolean
+          default: false
+
+    - title: Repository Location
+      required:
+        - repoUrl
+      properties:
+        repoUrl:
+          title: Repository Location
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - github.com
+            requestUserCredentials:
+              secretsKey: USER_OAUTH_TOKEN
+              additionalScopes:
+                github:
+                  - repo
+
+  steps:
+    - id: fetch-base
+      name: Fetch Base
+      action: fetch:template
+      input:
+        url: ./content
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          repoUrl: ${{ parameters.repoUrl }}
+          nodeVersion: ${{ parameters.nodeVersion }}
+          awsRegion: ${{ parameters.awsRegion }}
+          awsAccountId: ${{ parameters.awsAccountId }}
+          namespace: ${{ parameters.namespace }}
+          ingressHost: ${{ parameters.ingressHost }}
+          enablePersistentVolume: ${{ parameters.enablePersistentVolume }}
+
+    - id: publish
+      name: Publish to GitHub
+      action: publish:github
+      input:
+        description: '${{ parameters.description }}'
+        repoUrl: ${{ parameters.repoUrl }}
+        defaultBranch: main
+        token: ${{ secrets.USER_OAUTH_TOKEN }}
+
+    - id: register
+      name: Register in Backstage Catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps['publish'].output.remoteUrl }}
+      - title: Open in Backstage Catalog
+        icon: catalog
+        entityRef: ${{ steps['register'].output.entityRef }}

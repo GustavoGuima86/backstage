@@ -12,6 +12,13 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   name: example-website
+  annotations:
+    backstage.io/kubernetes-id: example-website
+    backstage.io/kubernetes-namespace: default
+    argocd/app-name: example-website
+    grafana/dashboard-selector: example-website
+    prometheus.io/alert: '*'
+    github.com/project-slug: GustavoGuima86/backstage
 spec:
   type: website
   lifecycle: experimental

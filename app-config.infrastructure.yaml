@@ -1,0 +1,98 @@
+# Infrastructure overlay configuration for Backstage
+# Load this alongside app-config.yaml when you have K8s, ArgoCD, Grafana available:
+#   yarn start --config app-config.yaml --config app-config.infrastructure.yaml
+#
+# When Backstage runs INSIDE the same Kubernetes cluster as ArgoCD/Grafana/Prometheus,
+# all service URLs default to in-cluster DNS — no extra env vars needed:
+#   Grafana:    http://grafana.monitoring.svc.cluster.local:3000
+#   Prometheus: http://prometheus-operated.monitoring.svc.cluster.local:9090
+#   ArgoCD:     https://argocd-server.argocd.svc.cluster.local
+#
+# For external access (running outside the cluster), use --domain or set URLs explicitly:
+#   K8S_CLUSTER_URL        - Kubernetes API server URL
+#   K8S_CLUSTER_NAME       - Cluster name (e.g., eks-cluster)
+#   K8S_SERVICE_ACCOUNT_TOKEN - ServiceAccount token for Backstage
+#   K8S_CLUSTER_CA_DATA    - Base64-encoded CA certificate
+#   ARGOCD_BASE_URL        - ArgoCD server URL (default: in-cluster DNS)
+#   ARGOCD_AUTH_TOKEN      - ArgoCD API token
+#   ARGOCD_USERNAME        - ArgoCD username (alternative to token)
+#   ARGOCD_PASSWORD        - ArgoCD password (alternative to token)
+#   GRAFANA_URL            - Grafana URL (default: in-cluster DNS)
+#   GRAFANA_TOKEN          - Grafana API token
+#   PROMETHEUS_URL         - Prometheus URL (default: in-cluster DNS)
+
+# ── App / Backend base URL (required for Kubernetes deployments) ──────────────
+# Set APP_BASE_URL to the public URL (e.g. https://backstage.mycompany.com)
+# so Backstage generates correct redirect/OAuth URLs.
+app:
+  baseUrl: ${APP_BASE_URL:-http://localhost:7007}
+
+backend:
+  baseUrl: ${APP_BASE_URL:-http://localhost:7007}
+  listen:
+    port: 7007
+    host: 0.0.0.0
+  cors:
+    origin: ${APP_BASE_URL:-http://localhost:7007}
+  database:
+    client: pg
+    connection:
+      host: ${POSTGRES_HOST}
+      port: ${POSTGRES_PORT:-5432}
+      user: ${POSTGRES_USER}
+      password: ${POSTGRES_PASSWORD}
+      database: ${POSTGRES_DATABASE}
+
+proxy:
+  endpoints:
+    '/argocd/api':
+      target: ${ARGOCD_BASE_URL:-https://argocd-server.argocd.svc.cluster.local}/api/v1/
+      headers:
+        Cookie: argocd.token=${ARGOCD_AUTH_TOKEN:-}
+    '/grafana/api':
+      target: ${GRAFANA_URL:-http://grafana.monitoring.svc.cluster.local:3000}
+      headers:
+        Authorization: Bearer ${GRAFANA_TOKEN:-}
+    '/prometheus/api':
+      target: ${PROMETHEUS_URL:-http://prometheus-operated.monitoring.svc.cluster.local:9090}
+
+kubernetes:
+  serviceLocatorMethod:
+    type: 'multiTenant'
+  clusterLocatorMethods:
+    - type: 'config'
+      clusters:
+        - url: ${K8S_CLUSTER_URL}
+          name: ${K8S_CLUSTER_NAME}
+          authProvider: 'serviceAccount'
+          serviceAccountToken: ${K8S_SERVICE_ACCOUNT_TOKEN}
+          # TLS: set K8S_SKIP_TLS_VERIFY=false and K8S_CLUSTER_CA_DATA=<base64 PEM>
+          # to enforce certificate verification (recommended for production).
+          skipTLSVerify: ${K8S_SKIP_TLS_VERIFY:-true}
+          caData: ${K8S_CLUSTER_CA_DATA:-}
+          dashboardUrl: ${GRAFANA_URL:-http://grafana.monitoring.svc.cluster.local:3000}
+          dashboardApp: grafana
+          customResources:
+            - group: 'argoproj.io'
+              apiVersion: 'v1alpha1'
+              plural: 'rollouts'
+            - group: 'argoproj.io'
+              apiVersion: 'v1alpha1'
+              plural: 'applications'
+
+argocd:
+  baseUrl: ${ARGOCD_BASE_URL:-https://argocd-server.argocd.svc.cluster.local}
+  username: ${ARGOCD_USERNAME:-}
+  password: ${ARGOCD_PASSWORD:-}
+  appLocatorMethods:
+    - type: 'config'
+      instances:
+        - name: main
+          url: ${ARGOCD_BASE_URL:-https://argocd-server.argocd.svc.cluster.local}
+          token: ${ARGOCD_AUTH_TOKEN:-}
+          username: ${ARGOCD_USERNAME:-}
+          password: ${ARGOCD_PASSWORD:-}
+
+grafana:
+  domain: ${GRAFANA_URL:-http://grafana.monitoring.svc.cluster.local:3000}
+  unifiedAlerting: true

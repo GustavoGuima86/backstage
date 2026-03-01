@@ -1,0 +1,152 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: java-springboot-template
+  title: Java Spring Boot Application
+  description: |
+    Scaffolds a production-ready Java Spring Boot 3.x application with:
+    - Docker multi-stage build
+    - GitHub Actions CI/CD pipeline (build, test, push to ECR)
+    - Helm chart for Kubernetes deployment with Ingress and Volumes
+    - Backstage catalog integration with ArgoCD, Kubernetes, and Grafana annotations
+  tags:
+    - java
+    - springboot
+    - recommended
+spec:
+  owner: platform-team
+  type: service
+
+  parameters:
+    - title: Application Details
+      required:
+        - name
+        - description
+        - owner
+        - javaVersion
+      properties:
+        name:
+          title: Application Name
+          type: string
+          description: Unique name for the application (lowercase, hyphens allowed)
+          ui:autofocus: true
+          pattern: '^[a-z][a-z0-9-]*$'
+        description:
+          title: Description
+          type: string
+          description: Short description of the service
+        owner:
+          title: Owner
+          type: string
+          description: Owner team or user
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: [Group, User]
+        javaVersion:
+          title: Java Version
+          type: string
+          description: Java version to use
+          default: '21'
+          enum:
+            - '17'
+            - '21'
+        springBootVersion:
+          title: Spring Boot Version
+          type: string
+          description: Spring Boot version
+          default: '3.4.3'
+          enum:
+            - '3.3.8'
+            - '3.4.3'
+
+    - title: Infrastructure Configuration
+      required:
+        - awsRegion
+        - awsAccountId
+        - namespace
+      properties:
+        awsRegion:
+          title: AWS Region
+          type: string
+          default: eu-central-1
+          description: AWS region for ECR and deployment
+        awsAccountId:
+          title: AWS Account ID
+          type: string
+          description: AWS account ID for ECR repository
+        namespace:
+          title: Kubernetes Namespace
+          type: string
+          default: default
+          description: Kubernetes namespace for deployment
+        ingressHost:
+          title: Ingress Hostname
+          type: string
+          description: Ingress hostname (e.g., myapp.example.com)
+        enablePersistentVolume:
+          title: Enable Persistent Volume
+          type: boolean
+          default: false
+          description: Mount a persistent volume to the application
+
+    - title: Repository Location
+      required:
+        - repoUrl
+      properties:
+        repoUrl:
+          title: Repository Location
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - github.com
+            requestUserCredentials:
+              secretsKey: USER_OAUTH_TOKEN
+              additionalScopes:
+                github:
+                  - repo
+
+  steps:
+    - id: fetch-base
+      name: Fetch Base
+      action: fetch:template
+      input:
+        url: ./content
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          repoUrl: ${{ parameters.repoUrl }}
+          javaVersion: ${{ parameters.javaVersion }}
+          springBootVersion: ${{ parameters.springBootVersion }}
+          awsRegion: ${{ parameters.awsRegion }}
+          awsAccountId: ${{ parameters.awsAccountId }}
+          namespace: ${{ parameters.namespace }}
+          ingressHost: ${{ parameters.ingressHost }}
+          enablePersistentVolume: ${{ parameters.enablePersistentVolume }}
+
+    - id: publish
+      name: Publish to GitHub
+      action: publish:github
+      input:
+        description: '${{ parameters.description }}'
+        repoUrl: ${{ parameters.repoUrl }}
+        defaultBranch: main
+        protectDefaultBranch: false
+        token: ${{ secrets.USER_OAUTH_TOKEN }}
+
+    - id: register
+      name: Register in Backstage Catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps['publish'].output.remoteUrl }}
+      - title: Open in Backstage Catalog
+        icon: catalog
+        entityRef: ${{ steps['register'].output.entityRef }}

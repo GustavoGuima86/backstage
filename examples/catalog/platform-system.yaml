@@ -1,0 +1,62 @@
+---
+apiVersion: backstage.io/v1alpha1
+kind: Domain
+metadata:
+  name: cloud-platform
+  description: AWS Cloud Platform managed with Terraform and ArgoCD GitOps
+  annotations:
+    backstage.io/techdocs-ref: url:https://github.com/GustavoGuima86/terraform-aws-kubernetes
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes
+      title: Infrastructure Repository
+      icon: github
+spec:
+  owner: platform-team
+---
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: aws-eks-platform
+  description: Production AWS EKS Platform with GitOps, Observability, and Security
+  annotations:
+    backstage.io/techdocs-ref: url:https://github.com/GustavoGuima86/terraform-aws-kubernetes
+    argocd/app-name: argocd-applications
+    grafana/dashboard-selector: platform
+  links:
+    - url: https://github.com/GustavoGuima86/terraform-aws-kubernetes
+      title: Infrastructure Repository
+      icon: github
+spec:
+  owner: platform-team
+  domain: cloud-platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: observability-stack
+  description: Grafana, Prometheus, Loki, and Mimir observability platform
+  annotations:
+    grafana/dashboard-selector: observability
+spec:
+  owner: platform-team
+  domain: cloud-platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: gitops-system
+  description: ArgoCD GitOps deployment system using App of Apps pattern
+  annotations:
+    argocd/app-name: argocd-applications
+spec:
+  owner: platform-team
+  domain: cloud-platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: security-system
+  description: Runtime security and cost monitoring with Falco and OpenCost
+spec:
+  owner: platform-team
+  domain: cloud-platform

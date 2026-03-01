@@ -1,0 +1,153 @@
+# Docker-compose local environment overlay
+# Used by docker-compose to override settings for a local containerized setup.
+# Applied on top of app-config.yaml.
+
+app:
+  baseUrl: http://localhost:7007
+
+backend:
+  baseUrl: http://localhost:7007
+  listen:
+    port: 7007
+    host: 0.0.0.0
+  cors:
+    origin: http://localhost:7007
+  database:
+    client: pg
+    connection:
+      host: ${POSTGRES_HOST}
+      port: ${POSTGRES_PORT}
+      user: ${POSTGRES_USER}
+      password: ${POSTGRES_PASSWORD}
+      database: ${POSTGRES_DATABASE}
+
+auth:
+  # Use 'development' auth environment even though NODE_ENV=production in Docker
+  environment: development
+  providers:
+    guest:
+      dangerouslyAllowOutsideDevelopment: true
+    github:
+      development:
+        clientId: ${AUTH_GITHUB_CLIENT_ID}
+        clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+        signIn:
+          resolvers:
+            - resolver: usernameMatchingUserEntityName
+              dangerouslyAllowSignInWithoutUserInCatalog: true
+
+catalog:
+  # Override file paths for Docker container (relative to /app)
+  locations:
+    - type: file
+      target: ./examples/entities.yaml
+
+    - type: file
+      target: ./examples/template/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ./examples/terraform/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ./examples/templates/java-springboot/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ./examples/templates/angular/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ./examples/templates/python/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ./examples/templates/terraform-module/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ./examples/catalog/platform-system.yaml
+
+    - type: file
+      target: ./examples/catalog/aws-resources.yaml
+
+    - type: file
+      target: ./examples/catalog/k8s-services.yaml
+
+    - type: file
+      target: ./examples/org.yaml
+      rules:
+        - allow: [User, Group]
+
+    - type: url
+      target: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/main/catalog-info.yaml
+      rules:
+        - allow: [Component, System, Resource, Location]
+
+# Placeholder configs required by frontend plugin schemas.
+# These satisfy validation; override with real values in app-config.infrastructure.yaml.
+costInsights:
+  engineerCost: 200000
+
+grafana:
+  domain: http://localhost:3000
+  unifiedAlerting: true
+
+# ArgoCD backend plugin requires this config to start.
+# Provide credentials via --domain (auto-derives URL) or explicit --argocd-url.
+# Auth: prefer --argocd-token; fall back to --argocd-username + --argocd-password.
+argocd:
+  baseUrl: ${ARGOCD_BASE_URL:-http://localhost:8080}
+  appLocatorMethods:
+    - type: 'config'
+      instances:
+        - name: main
+          url: ${ARGOCD_BASE_URL:-http://localhost:8080}
+          token: ${ARGOCD_AUTH_TOKEN:-}
+          username: ${ARGOCD_USERNAME:-}
+          password: ${ARGOCD_PASSWORD:-}
+
+# ── Kubernetes cluster config ─────────────────────────────────────────────────
+# Injected from env vars set in docker-compose.yaml / start-local.sh.
+# If K8S_CLUSTER_URL is not set, the cluster entry is included but the
+# kubernetes-backend will fail to connect and log a warning — this is harmless.
+# Pass --k8s-cluster-url to start-local.sh to activate real cluster watching.
+kubernetes:
+  clusterLocatorMethods:
+    - type: 'config'
+      clusters:
+        - url: ${K8S_CLUSTER_URL:-http://localhost:6443}
+          name: ${K8S_CLUSTER_NAME:-local}
+          authProvider: 'serviceAccount'
+          serviceAccountToken: ${K8S_SERVICE_ACCOUNT_TOKEN:-}
+          skipTLSVerify: ${K8S_SKIP_TLS_VERIFY:-true}
+          caData: ${K8S_CLUSTER_CA_DATA:-}
+          # Uncomment to show only specific namespaces:
+          # namespaces: [default, production]
+          # Uncomment to surface Argo Rollouts in the K8s tab:
+          # customResources:
+          #   - group: 'argoproj.io'
+          #     apiVersion: 'v1alpha1'
+          #     plural: 'rollouts'
+
+# ── Frontend proxy endpoints ─────────────────────────────────────────────────
+# Grafana: set GRAFANA_URL (or --domain) and GRAFANA_TOKEN to activate dashboards/alerts tabs.
+# Prometheus: set PROMETHEUS_URL (or --domain) to activate metrics tab.
+# ArgoCD: configured via the argocd: section + backend plugin (no proxy needed).
+proxy:
+  endpoints:
+    '/grafana/api':
+      target: ${GRAFANA_URL:-http://localhost:3000}
+      changeOrigin: true
+      headers:
+        Authorization: Bearer ${GRAFANA_TOKEN:-anonymous}
+    '/prometheus/api':
+      target: ${PROMETHEUS_URL:-http://localhost:9090}
+      changeOrigin: true

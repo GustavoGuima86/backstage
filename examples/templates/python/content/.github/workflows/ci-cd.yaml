@@ -1,0 +1,89 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  AWS_REGION: ${{ values.awsRegion }}
+  ECR_REPOSITORY: ${{ values.name }}
+  AWS_ACCOUNT_ID: ${{ values.awsAccountId }}
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '${{ values.pythonVersion }}'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+
+      - name: Lint with ruff
+        run: ruff check src/
+
+      - name: Type check with mypy
+        run: mypy src/ --ignore-missing-imports
+
+      - name: Test with pytest
+        run: pytest tests/ -v --tb=short
+
+  docker-build-push:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: {% raw %}${{ secrets.AWS_ROLE_ARN }}{% endraw %}
+          aws-region: {% raw %}${{ env.AWS_REGION }}{% endraw %}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Create ECR repository if not exists
+        run: |
+          aws ecr describe-repositories --repository-names {% raw %}${{ env.ECR_REPOSITORY }}{% endraw %} --region {% raw %}${{ env.AWS_REGION }}{% endraw %} || \
+          aws ecr create-repository --repository-name {% raw %}${{ env.ECR_REPOSITORY }}{% endraw %} --region {% raw %}${{ env.AWS_REGION }}{% endraw %} \
+            --image-scanning-configuration scanOnPush=true
+
+      - name: Build, tag, and push Docker image
+        env:
+          ECR_REGISTRY: {% raw %}${{ steps.login-ecr.outputs.registry }}{% endraw %}
+          IMAGE_TAG: {% raw %}${{ github.sha }}{% endraw %}
+        run: |
+          docker build -t {% raw %}${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}{% endraw %} .
+          docker tag {% raw %}${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }} ${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}{% endraw %}:latest
+          docker push {% raw %}${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}{% endraw %}
+          docker push {% raw %}${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}{% endraw %}:latest
+
+      - name: Update Helm values with new image tag
+        run: |
+          sed -i "s|tag:.*|tag: {% raw %}${{ github.sha }}{% endraw %}|g" helm/${{ values.name }}/values.yaml
+
+      - name: Commit and push Helm values update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add helm/
+          git diff --staged --quiet || git commit -m "chore: update image tag to {% raw %}${{ github.sha }}{% endraw %}"
+          git push

@@ -1,0 +1,189 @@
+# =============================================================================
+# Backstage Helm Chart — values.yaml
+# =============================================================================
+#
+# Minimal required values (with CloudNativePG — default):
+#
+#   helm upgrade --install backstage ./helm/backstage \
+#     --set domain=mycompany.com \
+#     --set github.appId=12345 \
+#     --set github.clientId=Iv1.abc \
+#     --set github.clientSecret=secret \
+#     --set-file github.privateKey=./private-key.pem
+#
+# CloudNativePG will create the database automatically.
+# No postgres credentials needed — they are generated and stored in
+# the secret '<release-name>-backstage-postgres-app' by the operator.
+#
+# To use an external PostgreSQL instead, set:
+#   cnpg.enabled: false
+#   postgres.host / user / password / database
+#
+# When credentialsSetup.enabled=true (default), a Helm hook Job will:
+#   1. Read argocd-initial-admin-secret  → get ArgoCD API token
+#   2. Read Grafana admin secret         → create Viewer service account token
+#   3. Write both into the 'backstage-credentials' K8s Secret
+# =============================================================================
+
+# -- Base domain for the cluster (e.g. "mycompany.com")
+#    Used to derive service URLs if individual URLs are not set:
+#      ArgoCD:     https://argocd.<domain>
+#      Grafana:    https://grafana.<domain>
+#      Prometheus: https://prometheus.<domain>
+#      Backstage:  https://backstage.<domain>
+domain: ""
+
+# -- Backstage image
+image:
+  repository: 156041418374.dkr.ecr.eu-central-1.amazonaws.com/backstage
+  tag: latest
+  pullPolicy: Always
+
+replicaCount: 1
+
+# -- Resource requests/limits for the Backstage container
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+# -- GitHub App integration (required)
+github:
+  appId: ""
+  clientId: ""
+  clientSecret: ""
+  # PEM content of the GitHub App private key.
+  # Pass via: --set-file github.privateKey=./key.pem
+  privateKey: ""
+  webhookSecret: ""
+
+# -- PostgreSQL via CloudNativePG operator (https://cloudnative-pg.io/)
+# When enabled (default), a CNPG Cluster is provisioned automatically.
+# The operator creates a secret named '<cluster>-app' with keys:
+#   host, port, user, dbname, password, uri, jdbc-uri
+# The Backstage Deployment reads credentials directly from that secret.
+cnpg:
+  enabled: true
+  # Number of Postgres instances (1 = single primary, ≥2 = HA with replica)
+  instances: 1
+  # PostgreSQL major version
+  postgresVersion: 18
+  # Database and owner created at bootstrap
+  database: backstage_backend
+  owner: backstage
+  # Storage for each instance's PVC
+  storage:
+    size: 5Gi
+    # Leave empty to use the cluster default StorageClass
+    storageClass: ""
+  # Optional: scheduled WAL + base backups via Barman/S3
+  # backup:
+  #   enabled: false
+  #   # S3-compatible endpoint (e.g. https://s3.amazonaws.com)
+  #   destinationPath: ""
+  #   # Name of a secret with ACCESS_KEY_ID + SECRET_ACCESS_KEY (or IAM IRSA)
+  #   s3CredentialsSecret: ""
+  #   # Cron schedule for base backups (UTC)
+  #   schedule: "0 2 * * *"
+  #   retentionPolicy: "30d"
+  # Resource requests/limits for each Postgres instance
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# -- External PostgreSQL (only used when cnpg.enabled=false)
+# Provide host + credentials to point Backstage at an existing database.
+postgres:
+  host: ""
+  port: 5432
+  user: backstage
+  password: backstage
+  database: backstage_backend
+  # Name of an existing K8s secret that already contains POSTGRES_PASSWORD.
+  # When set, postgres.password above is ignored.
+  existingSecret: ""
+  existingSecretPasswordKey: POSTGRES_PASSWORD
+
+# -- ArgoCD integration
+argocd:
+  # Leave empty to auto-derive from domain: https://argocd.<domain>
+  url: ""
+  namespace: argocd
+  # Name of the K8s secret holding the initial ArgoCD admin password.
+  # Standard ArgoCD install creates: argocd-initial-admin-secret
+  initialAdminSecretName: argocd-initial-admin-secret
+  # If you already have a static token, set it here and the setup Job will skip ArgoCD.
+  existingToken: ""
+
+# -- Grafana integration
+grafana:
+  # Leave empty to auto-derive from domain: https://grafana.<domain>
+  url: ""
+  namespace: monitoring
+  # Name of the K8s secret holding Grafana admin credentials (admin-user / admin-password).
+  # kube-prometheus-stack Helm chart creates: <releaseName>-grafana
+  adminSecretName: kube-prometheus-stack-grafana
+  unifiedAlerting: true
+  # If you already have a static token, set it here and the setup Job will skip Grafana.
+  existingToken: ""
+
+# -- Prometheus integration
+prometheus:
+  # Leave empty to auto-derive from domain: https://prometheus.<domain>
+  url: ""
+  # In-cluster service DNS (used when url is empty and domain is empty)
+  inClusterUrl: "http://prometheus-operated.monitoring.svc.cluster.local:9090"
+
+# -- Kubernetes plugin — the cluster Backstage itself runs in
+kubernetes:
+  clusterName: production
+  # In-cluster API server URL (default works for most EKS/GKE/AKS setups)
+  apiServerUrl: "https://kubernetes.default.svc"
+
+# -- Credentials setup Job (Helm post-install/post-upgrade hook)
+#    Creates/updates the 'backstage-credentials' K8s Secret with live tokens.
+credentialsSetup:
+  enabled: true
+  # Image must have kubectl + curl + base64 available
+  image: bitnami/kubectl:latest
+  # Restart policy for the Job pod
+  backoffLimit: 3
+  # Seconds before the job is considered failed
+  activeDeadlineSeconds: 300
+
+# -- Ingress
+ingress:
+  enabled: true
+  className: nginx
+  # Leave empty — auto-set to backstage.<domain>
+  host: ""
+  tls: true
+  # If tls=true you can reference an existing certificate secret
+  tlsSecretName: ""
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+
+# -- Service
+service:
+  type: ClusterIP
+  port: 7007
+
+# -- HPA
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 70
+
+# -- Extra environment variables injected into the Backstage container
+extraEnv: []
+  # - name: EXAMPLE
+  #   value: "value"

@@ -1,0 +1,196 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "backstage.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "backstage.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "backstage.selectorLabels" . | nindent 8 }}
+      annotations:
+        # Roll pods when secrets change
+        checksum/github-secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        # Roll pods when the CNPG cluster spec changes (triggers reconnect on failover)
+        {{- if .Values.cnpg.enabled }}
+        checksum/cnpg-cluster: {{ include (print $.Template.BasePath "/postgres-cluster.yaml") . | sha256sum }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "backstage.fullname" . }}
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      {{- if .Values.cnpg.enabled }}
+      # Wait for the CNPG primary to be ready before starting Backstage.
+      # CNPG creates the RW service '<cluster>-rw' immediately, but TCP port 5432
+      # only accepts connections once the primary Postgres instance is healthy.
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:stable
+          command:
+            - sh
+            - -c
+            - |
+              HOST="{{ include "backstage.cnpgClusterName" . }}-rw"
+              PORT=5432
+              echo "Waiting for CNPG primary at ${HOST}:${PORT}..."
+              until nc -z "$HOST" "$PORT" 2>/dev/null; do
+                echo "  Postgres not ready yet — retrying in 3s"
+                sleep 3
+              done
+              echo "Postgres is ready."
+          securityContext:
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+      {{- end }}
+      containers:
+        - name: backstage
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 7007
+              protocol: TCP
+          # Switch config overlay to the infrastructure file (reads in-cluster DNS defaults)
+          env:
+            - name: BACKSTAGE_CONFIG_OVERLAY
+              value: app-config.infrastructure.yaml
+            # ── App base URL ────────────────────────────────────────────────
+            - name: APP_BASE_URL
+              value: {{ include "backstage.baseUrl" . | quote }}
+            # ── Database ────────────────────────────────────────────────────
+            # Source: CNPG '<cluster>-app' secret when cnpg.enabled=true,
+            # or 'backstage-postgres' / existingSecret when cnpg.enabled=false.
+            # CNPG secret keys are lowercase (host/port/user/dbname/password).
+            {{- if .Values.cnpg.enabled }}
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "backstage.cnpgSecretName" . }}
+                  key: host
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "backstage.cnpgSecretName" . }}
+                  key: port
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "backstage.cnpgSecretName" . }}
+                  key: user
+            - name: POSTGRES_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "backstage.cnpgSecretName" . }}
+                  key: dbname
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "backstage.cnpgSecretName" . }}
+                  key: password
+            {{- else }}
+            - name: POSTGRES_HOST
+              value: {{ .Values.postgres.host | quote }}
+            - name: POSTGRES_PORT
+              value: {{ .Values.postgres.port | quote }}
+            - name: POSTGRES_USER
+              value: {{ .Values.postgres.user | quote }}
+            - name: POSTGRES_DATABASE
+              value: {{ .Values.postgres.database | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "backstage.postgresSecretName" . }}
+                  key: {{ .Values.postgres.existingSecretPasswordKey }}
+            {{- end }}
+            # ── GitHub App ──────────────────────────────────────────────────
+            - name: GITHUB_APP_ID
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-github
+                  key: GITHUB_APP_ID
+            - name: AUTH_GITHUB_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-github
+                  key: AUTH_GITHUB_CLIENT_ID
+            - name: AUTH_GITHUB_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-github
+                  key: AUTH_GITHUB_CLIENT_SECRET
+            - name: GITHUB_APP_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-github
+                  key: GITHUB_APP_PRIVATE_KEY
+            - name: GITHUB_APP_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-github
+                  key: GITHUB_APP_WEBHOOK_SECRET
+            # ── ArgoCD (token injected by credentials-setup Job) ────────────
+            - name: ARGOCD_BASE_URL
+              value: {{ include "backstage.argocdUrl" . | quote }}
+            - name: ARGOCD_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-credentials
+                  key: ARGOCD_AUTH_TOKEN
+            # ── Grafana (token injected by credentials-setup Job) ───────────
+            - name: GRAFANA_URL
+              value: {{ include "backstage.grafanaUrl" . | quote }}
+            - name: GRAFANA_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-credentials
+                  key: GRAFANA_TOKEN
+            # ── Prometheus ──────────────────────────────────────────────────
+            - name: PROMETHEUS_URL
+              value: {{ include "backstage.prometheusUrl" . | quote }}
+            # ── Kubernetes plugin (in-cluster SA token + CA) ────────────────
+            - name: K8S_CLUSTER_URL
+              value: {{ .Values.kubernetes.apiServerUrl | quote }}
+            - name: K8S_CLUSTER_NAME
+              value: {{ .Values.kubernetes.clusterName | quote }}
+            - name: K8S_SERVICE_ACCOUNT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "backstage.fullname" . }}-sa-token
+                  key: token
+            # TLS: set K8S_SKIP_TLS_VERIFY=false and provide K8S_CLUSTER_CA_DATA
+            # (base64-encoded PEM) for strict cert verification.
+            - name: K8S_SKIP_TLS_VERIFY
+              value: "true"
+            # Uncomment and populate to enable TLS verification:
+            # - name: K8S_CLUSTER_CA_DATA
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: {{ include "backstage.fullname" . }}-sa-token
+            #       key: ca.crt
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /healthcheck
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthcheck
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

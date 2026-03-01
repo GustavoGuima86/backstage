@@ -1,5 +1,114 @@
+##############################################################################
+# Organization Catalog
+#
+# Groups hierarchy:
+#   engineering (parent org)
+#   ├── administrators    — full access (catalog admin + scaffolder + destroy)
+#   ├── platform-engineers — catalog + scaffolder admin, location management
+#   ├── devops-engineers  — catalog read/write, scaffolder, no delete
+#   ├── developers        — catalog read, scaffolder create, no mutations
+#   └── guests            — catalog read only, no scaffolder
+#
+# Adding a real user:
+#   1. Add a User entity below with the correct github.com/user-login annotation
+#   2. Add the user's name to the relevant group's spec.members list
+#
+# User authentication:
+#   Backstage does NOT store passwords. Users log in via an external provider:
+#   - Current setup      : GitHub OAuth  (AUTH_GITHUB_* env vars)
+#   - Enterprise option  : Microsoft Entra / Okta / Google Workspace
+#   - Self-hosted option : Keycloak (OIDC) as a docker-compose service
+##############################################################################
+
+# ─── Parent organization ─────────────────────────────────────────────────────
 ---
-# https://backstage.io/docs/features/software-catalog/descriptor-format#kind-user
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: engineering
+  description: Engineering organisation — parent of all role groups
+spec:
+  type: organization
+  children:
+    - administrators
+    - platform-engineers
+    - devops-engineers
+    - developers
+    - guests
+
+# ─── Role groups ─────────────────────────────────────────────────────────────
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: administrators
+  description: |
+    Full access: catalog admin (read/write/delete), scaffolder, location management.
+spec:
+  type: team
+  parent: engineering
+  children: []
+  members:
+    - alice-admin
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: platform-engineers
+  description: |
+    Catalog admin + scaffolder. Can delete catalog entities and locations.
+    Owns templates and infrastructure tooling.
+spec:
+  type: team
+  parent: engineering
+  children: []
+  members:
+    - bob-platform
+    - gustavouguima86
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: devops-engineers
+  description: |
+    Catalog read/write, scaffolder (create + cancel tasks), location create.
+    Cannot delete catalog entities or locations.
+spec:
+  type: team
+  parent: engineering
+  children: []
+  members:
+    - charlie-devops
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: developers
+  description: |
+    Catalog read, scaffolder create. Cannot mutate catalog or cancel others' tasks.
+spec:
+  type: team
+  parent: engineering
+  children: []
+  members:
+    - diana-dev
+    - eve-dev
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: guests
+  description: Read-only access. No scaffolder, no catalog writes.
+spec:
+  type: team
+  parent: engineering
+  children: []
+  members:
+    - guest
+
+# ─── Users ───────────────────────────────────────────────────────────────────
+---
+# Built-in anonymous guest user (used when auth.environment: development)
 apiVersion: backstage.io/v1alpha1
 kind: User
 metadata:
@@ -7,11 +116,84 @@ metadata:
 spec:
   memberOf: [guests]
 ---
-# https://backstage.io/docs/features/software-catalog/descriptor-format#kind-group
+# ── administrators ────────────────────────────────────────────────────────────
 apiVersion: backstage.io/v1alpha1
-kind: Group
+kind: User
 metadata:
-  name: guests
+  name: alice-admin
+  description: Alice — Backstage Administrator
+  annotations:
+    github.com/user-login: AliceAdmin   # replace with real GitHub username
 spec:
-  type: team
-  children: []
+  profile:
+    displayName: Alice Admin
+    email: alice@example.com
+  memberOf: [administrators]
+---
+# ── platform-engineers ────────────────────────────────────────────────────────
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: bob-platform
+  description: Bob — Platform Engineer
+  annotations:
+    github.com/user-login: BobPlatform   # replace with real GitHub username
+spec:
+  profile:
+    displayName: Bob Platform
+    email: bob@example.com
+  memberOf: [platform-engineers]
+---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: gustavouguima86
+  description: Gustavo — Platform Engineer
+  annotations:
+    github.com/user-login: GustavoGuima86
+spec:
+  profile:
+    displayName: Gustavo Guima
+    email: gustavosopeletoguimaraes@gmail.com
+  memberOf: [platform-engineers]
+---
+# ── devops-engineers ──────────────────────────────────────────────────────────
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: charlie-devops
+  description: Charlie — DevOps Engineer
+  annotations:
+    github.com/user-login: CharlieDevOps   # replace with real GitHub username
+spec:
+  profile:
+    displayName: Charlie DevOps
+    email: charlie@example.com
+  memberOf: [devops-engineers]
+---
+# ── developers ────────────────────────────────────────────────────────────────
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: diana-dev
+  description: Diana — Software Developer
+  annotations:
+    github.com/user-login: DianaDev   # replace with real GitHub username
+spec:
+  profile:
+    displayName: Diana Dev
+    email: diana@example.com
+  memberOf: [developers]
+---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: eve-dev
+  description: Eve — Software Developer
+  annotations:
+    github.com/user-login: EveDev   # replace with real GitHub username
+spec:
+  profile:
+    displayName: Eve Dev
+    email: eve@example.com
+  memberOf: [developers]

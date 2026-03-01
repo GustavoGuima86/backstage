@@ -1,0 +1,174 @@
+# =============================================================================
+# RBAC for the main Backstage ServiceAccount (K8s plugin)
+# =============================================================================
+# Grants read-only access to workload resources across all namespaces so the
+# Kubernetes plugin tab can display pods, deployments, replicasets, etc.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "backstage.fullname" . }}-k8s-reader
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, configmaps, limitranges, resourcequotas,
+                 persistentvolumeclaims, serviceaccounts, nodes]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [argoproj.io]
+    resources: [rollouts, applications, applicationsets]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods, nodes]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "backstage.fullname" . }}-k8s-reader
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "backstage.fullname" . }}-k8s-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "backstage.fullname" . }}
+    namespace: {{ .Release.Namespace }}
+
+# =============================================================================
+# RBAC for the credentials-setup Job ServiceAccount
+# =============================================================================
+
+# ── Write access to backstage-credentials secret (own namespace) ─────────────
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "backstage.fullname" . }}-setup-credentials-writer
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [backstage-credentials]
+    verbs: [get, create, update, patch]
+  # Allow creating the secret if it doesn't exist yet (resourceNames can't restrict create)
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "backstage.fullname" . }}-setup-credentials-writer
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "backstage.fullname" . }}-setup-credentials-writer
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "backstage.fullname" . }}-setup
+    namespace: {{ .Release.Namespace }}
+
+# ── Read access to ArgoCD admin secret ───────────────────────────────────────
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "backstage.fullname" . }}-setup-argocd-reader
+  namespace: {{ .Values.argocd.namespace }}
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [{{ .Values.argocd.initialAdminSecretName }}]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "backstage.fullname" . }}-setup-argocd-reader
+  namespace: {{ .Values.argocd.namespace }}
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "backstage.fullname" . }}-setup-argocd-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "backstage.fullname" . }}-setup
+    namespace: {{ .Release.Namespace }}
+
+# ── Read access to Grafana admin secret ──────────────────────────────────────
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "backstage.fullname" . }}-setup-grafana-reader
+  namespace: {{ .Values.grafana.namespace }}
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [{{ .Values.grafana.adminSecretName }}]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "backstage.fullname" . }}-setup-grafana-reader
+  namespace: {{ .Values.grafana.namespace }}
+  labels:
+    {{- include "backstage.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "backstage.fullname" . }}-setup-grafana-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "backstage.fullname" . }}-setup
+    namespace: {{ .Release.Namespace }}

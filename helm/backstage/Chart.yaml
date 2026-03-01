@@ -1,0 +1,14 @@
+apiVersion: v2
+name: backstage
+description: >
+  Backstage developer portal — deployed with GitHub App auth, RBAC, and
+  auto-provisioned Grafana / ArgoCD credentials from in-cluster K8s secrets.
+type: application
+version: 0.1.0
+appVersion: "1.48.3"
+keywords:
+  - backstage
+  - developer-portal
+  - platform-engineering
+maintainers:
+  - name: platform-team

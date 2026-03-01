@@ -1,6 +1,6 @@
 app:
   # Should be the same as backend.baseUrl when using the `app-backend` plugin.
-  baseUrl: http://localhost:7007
+  baseUrl: https://${BACKSTAGE_DOMAIN}
 
 backend:
   # Note that the baseUrl should be the URL that the browser and other clients
@@ -8,10 +8,15 @@ backend:
   # reachable not just from within the backend host, but from all of your
   # callers. When its value is "http://localhost:7007", it's strictly private
   # and can't be reached by others.
-  baseUrl: http://localhost:7007
+  baseUrl: https://${BACKSTAGE_DOMAIN}
   # The listener can also be expressed as a single <host>:<port> string. In this case we bind to
   # all interfaces, the most permissive setting. The right value depends on your specific deployment.
   listen: ':7007'
+
+  cors:
+    origin: https://${BACKSTAGE_DOMAIN}
+    methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+    credentials: true
 
   # config options: https://node-postgres.com/apis/client
   database:
@@ -30,26 +35,111 @@ backend:
 
 auth:
   providers:
-    guest: {}
+    github:
+      production:
+        clientId: ${AUTH_GITHUB_CLIENT_ID}
+        clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+
+kubernetes:
+  serviceLocatorMethod:
+    type: 'multiTenant'
+  clusterLocatorMethods:
+    - type: 'config'
+      clusters:
+        - url: ${K8S_CLUSTER_URL}
+          name: ${K8S_CLUSTER_NAME}
+          authProvider: 'serviceAccount'
+          serviceAccountToken: ${K8S_SERVICE_ACCOUNT_TOKEN}
+          skipTLSVerify: false
+          caData: ${K8S_CLUSTER_CA_DATA}
+          customResources:
+            - group: 'argoproj.io'
+              apiVersion: 'v1alpha1'
+              plural: 'rollouts'
+            - group: 'argoproj.io'
+              apiVersion: 'v1alpha1'
+              plural: 'applications'
+
+argocd:
+  baseUrl: ${ARGOCD_BASE_URL}
+  username: ${ARGOCD_USERNAME}
+  password: ${ARGOCD_PASSWORD}
+  appLocatorMethods:
+    - type: 'config'
+      instances:
+        - name: main
+          url: ${ARGOCD_BASE_URL}
+          token: ${ARGOCD_AUTH_TOKEN}
+
+grafana:
+  domain: ${GRAFANA_URL}
+  unifiedAlerting: true
+
+proxy:
+  endpoints:
+    '/argocd/api':
+      target: ${ARGOCD_BASE_URL}/api/v1/
+      headers:
+        Cookie: argocd.token=${ARGOCD_AUTH_TOKEN}
+    '/grafana/api':
+      target: ${GRAFANA_URL}
+      headers:
+        Authorization: Bearer ${GRAFANA_TOKEN}
+    '/prometheus/api':
+      target: ${PROMETHEUS_URL}
 
 catalog:
   # Overrides the default list locations from app-config.yaml as these contain example data.
   # See https://backstage.io/docs/features/software-catalog/#adding-components-to-the-catalog for more details
   # on how to get entities into the catalog.
   locations:
-    # Local example data, replace this with your production config, these are intended for demo use only.
     # File locations are relative to the backend process, typically in a deployed context, such as in a Docker container, this will be the root
     - type: file
       target: ./examples/entities.yaml
 
-    # Local example template
-    - type: file
-      target: ./examples/template/template.yaml
-      rules:
-        - allow: [Template]
-
-    # Local example organizational data
     - type: file
       target: ./examples/org.yaml
       rules:
         - allow: [User, Group]
+
+    # Platform catalog
+    - type: file
+      target: ./examples/catalog/platform-system.yaml
+
+    - type: file
+      target: ./examples/catalog/aws-resources.yaml
+
+    - type: file
+      target: ./examples/catalog/k8s-services.yaml
+
+    # Software templates
+    - type: file
+      target: ./examples/templates/java-springboot/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ./examples/templates/angular/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ./examples/templates/python/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ./examples/templates/terraform-module/template.yaml
+      rules:
+        - allow: [Template]
+
+    - type: file
+      target: ./examples/terraform/template.yaml
+      rules:
+        - allow: [Template]
+
+    # Import from GitHub infrastructure repo
+    - type: url
+      target: https://github.com/GustavoGuima86/terraform-aws-kubernetes/blob/main/catalog-info.yaml
+      rules:
+        - allow: [Component, System, Resource, Location]

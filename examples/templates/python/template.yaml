@@ -1,0 +1,137 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: python-app-template
+  title: Python Application
+  description: |
+    Scaffolds a production-ready Python application with FastAPI, including:
+    - Docker multi-stage build
+    - GitHub Actions CI/CD pipeline (lint, test, build, push to ECR)
+    - Helm chart for Kubernetes deployment with Ingress and Volumes
+    - Backstage catalog integration with ArgoCD, Kubernetes, and Grafana annotations
+  tags:
+    - python
+    - fastapi
+    - recommended
+spec:
+  owner: platform-team
+  type: service
+
+  parameters:
+    - title: Application Details
+      required:
+        - name
+        - description
+        - owner
+      properties:
+        name:
+          title: Application Name
+          type: string
+          description: Unique name for the application (lowercase, hyphens allowed)
+          ui:autofocus: true
+          pattern: '^[a-z][a-z0-9-]*$'
+        description:
+          title: Description
+          type: string
+          description: Short description of the service
+        owner:
+          title: Owner
+          type: string
+          description: Owner team or user
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: [Group, User]
+        pythonVersion:
+          title: Python Version
+          type: string
+          default: '3.12'
+          enum:
+            - '3.11'
+            - '3.12'
+            - '3.13'
+
+    - title: Infrastructure Configuration
+      required:
+        - awsRegion
+        - awsAccountId
+        - namespace
+      properties:
+        awsRegion:
+          title: AWS Region
+          type: string
+          default: eu-central-1
+        awsAccountId:
+          title: AWS Account ID
+          type: string
+        namespace:
+          title: Kubernetes Namespace
+          type: string
+          default: default
+        ingressHost:
+          title: Ingress Hostname
+          type: string
+          description: Ingress hostname (e.g., myapp.example.com)
+        enablePersistentVolume:
+          title: Enable Persistent Volume
+          type: boolean
+          default: false
+
+    - title: Repository Location
+      required:
+        - repoUrl
+      properties:
+        repoUrl:
+          title: Repository Location
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - github.com
+            requestUserCredentials:
+              secretsKey: USER_OAUTH_TOKEN
+              additionalScopes:
+                github:
+                  - repo
+
+  steps:
+    - id: fetch-base
+      name: Fetch Base
+      action: fetch:template
+      input:
+        url: ./content
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          repoUrl: ${{ parameters.repoUrl }}
+          pythonVersion: ${{ parameters.pythonVersion }}
+          awsRegion: ${{ parameters.awsRegion }}
+          awsAccountId: ${{ parameters.awsAccountId }}
+          namespace: ${{ parameters.namespace }}
+          ingressHost: ${{ parameters.ingressHost }}
+          enablePersistentVolume: ${{ parameters.enablePersistentVolume }}
+
+    - id: publish
+      name: Publish to GitHub
+      action: publish:github
+      input:
+        description: '${{ parameters.description }}'
+        repoUrl: ${{ parameters.repoUrl }}
+        defaultBranch: main
+        token: ${{ secrets.USER_OAUTH_TOKEN }}
+
+    - id: register
+      name: Register in Backstage Catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps['publish'].output.remoteUrl }}
+      - title: Open in Backstage Catalog
+        icon: catalog
+        entityRef: ${{ steps['register'].output.entityRef }}
